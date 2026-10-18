@@ -1,0 +1,55 @@
+# ทดลอง mail server เอง — โดเมนทดสอบ lab.zenvyshop.xyz (ห้ามแตะ MX ของ zenvyshop.xyz)
+services:
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:latest
+    container_name: mailserver_lab
+    hostname: mail.lab.zenvyshop.xyz
+    ports:
+      - "127.0.0.1:25:25"
+      - "127.0.0.1:465:465"
+      - "127.0.0.1:587:587"
+      - "127.0.0.1:993:993"
+    volumes:
+      - ./data/mail-data:/var/mail
+      - ./data/mail-state:/var/mail-state
+      - ./data/mail-logs:/var/log/mail
+      - ./data/config:/tmp/docker-mailserver
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - SSL_TYPE=self-signed
+      - ENABLE_CLAMAV=0
+      - ENABLE_SPAMASSASSIN=0
+      - ENABLE_RSPAMD=0
+      - ENABLE_FAIL2BAN=1
+      - ONE_DIR=1
+      - PERMIT_DOCKER=none
+    cap_add:
+      - NET_ADMIN
+    restart: unless-stopped
+
+  webmail:
+    image: roundcube/roundcubemail:latest
+    container_name: roundcube_lab
+    depends_on:
+      - mailserver
+    ports:
+      - "127.0.0.1:8081:80"
+    environment:
+      - ROUNDCUBEMAIL_DEFAULT_HOST=ssl://mailserver_lab
+      - ROUNDCUBEMAIL_DEFAULT_PORT=993
+      - ROUNDCUBEMAIL_SMTP_SERVER=ssl://mailserver_lab
+      - ROUNDCUBEMAIL_SMTP_PORT=465
+    volumes:
+      - ./data/roundcube:/var/roundcube/db
+      - ./roundcube-config/custom.inc.php:/var/roundcube/config/custom.inc.php:ro
+    restart: unless-stopped
+
+  mailadmin:
+    build: ./admin
+    container_name: mailadmin_lab
+    env_file: .admin.env
+    ports:
+      - "127.0.0.1:8082:5000"
+    volumes:
+      - ./data/config:/config
+    restart: unless-stopped

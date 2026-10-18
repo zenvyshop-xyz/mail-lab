@@ -1,0 +1,7 @@
+.env
+.admin.env
+.*-account
+data/
+*.pem
+*.key
+__pycache__/
